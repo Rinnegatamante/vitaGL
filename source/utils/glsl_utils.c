@@ -1326,6 +1326,119 @@ LOOP_START:
 	return GL_TRUE;
 }
 
+static inline __attribute__((always_inline)) GLboolean glsl_is_ident_char(char c) {
+	return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '_';
+}
+
+static inline __attribute__((always_inline)) GLboolean glsl_is_space(char c) {
+	return c == ' ' || c == '\t' || c == '\r' || c == '\n';
+}
+
+static inline __attribute__((always_inline)) GLboolean glsl_is_word(char *txt, char *s, const char *word) {
+	int len = strlen(word);
+	return !strncmp(s, word, len) && !glsl_is_ident_char(s[len]) && (s == txt || !glsl_is_ident_char(s[-1]));
+}
+
+// Checks if a { opens the body of a struct or of a block with an instance name, whose members are accessed with a dot
+static GLboolean glsl_is_struct_body(char *txt, char *brace) {
+	// Functions, ifs, loops and switches have a ) before the {
+	char *name = brace;
+	while (name > txt && glsl_is_space(name[-1])) {
+		name--;
+	}
+	if (name == txt || !glsl_is_ident_char(name[-1])) {
+		return GL_FALSE;
+	}
+	while (name > txt && glsl_is_ident_char(name[-1])) {
+		name--;
+	}
+	if (glsl_is_word(txt, name, "else") || glsl_is_word(txt, name, "do")) {
+		return GL_FALSE;
+	}
+	char *prev = name;
+	while (prev > txt && glsl_is_space(prev[-1])) {
+		prev--;
+	}
+	if (glsl_is_word(txt, name, "struct") || (prev - txt >= 6 && glsl_is_word(txt, prev - 6, "struct"))) {
+		return GL_TRUE;
+	}
+	// Members of blocks without an instance name are used without a dot, so they must keep their names
+	char *end = strchr(brace, '}');
+	if (!end) {
+		return GL_FALSE;
+	}
+	end++;
+	while (glsl_is_space(*end)) {
+		end++;
+	}
+	return glsl_is_ident_char(*end);
+}
+
+// Cg doesn't support stpq swizzles, so we replace them with xyzw ones (eg. st becomes xy). Struct members named s, t,
+// st, ts, ss or tt are renamed the same way, as the old s and t defines did, while struct members with other stpq names
+// (eg. p) keep their names and the accesses to them are left alone.
+static void glsl_translate_stpq_swizzles(char *txt) {
+	char members[32][5];
+	int members_num = 0;
+	GLboolean in_struct = GL_FALSE;
+	char *p = txt;
+	while (*p) {
+		if (p[0] == '/' && p[1] == '/') {
+			p = strchr(p, '\n');
+			if (!p) {
+				return;
+			}
+		} else if (p[0] == '/' && p[1] == '*') {
+			p = strstr(p + 2, "*/");
+			if (!p) {
+				return;
+			}
+			p += 2;
+		} else if (*p == '{') {
+			in_struct = glsl_is_struct_body(txt, p);
+			p++;
+		} else if (*p == '}') {
+			in_struct = GL_FALSE;
+			p++;
+		} else if (*p == '.' || glsl_is_ident_char(*p)) {
+			// Numbers like 1.5 are skipped too since no digit is a swizzle letter
+			GLboolean after_dot = *p == '.';
+			if (after_dot) {
+				p++;
+				while (*p == ' ' || *p == '\t') {
+					p++;
+				}
+			}
+			char *name = p;
+			while (glsl_is_ident_char(*p)) {
+				p++;
+			}
+			size_t len = p - name;
+			if (len == 0 || len > 4 || strspn(name, "stpq") < len) {
+				continue;
+			}
+			GLboolean rename = after_dot;
+			if (in_struct) {
+				rename = len <= 2 && strspn(name, "st") >= len;
+				if (!rename && members_num < 32) {
+					memcpy(members[members_num], name, len);
+					members[members_num++][len] = 0;
+				}
+			}
+			for (int i = 0; rename && i < members_num; i++) {
+				if (!strncmp(members[i], name, len) && !members[i][len]) {
+					rename = GL_FALSE;
+				}
+			}
+			for (size_t i = 0; rename && i < len; i++) {
+				name[i] = name[i] == 's' ? 'x' : (name[i] == 't' ? 'y' : (name[i] == 'p' ? 'z' : 'w'));
+			}
+		} else {
+			p++;
+		}
+	}
+}
+
 void glsl_translator_process(shader *s) {
 #ifdef HAVE_FIXED_ATTRIBUTES
 	glsl_attributes_num = 0;
@@ -1398,6 +1511,8 @@ void glsl_translator_process(shader *s) {
 		str = strstr(str, "gl_FragData[0]");
 	}	
 	
+	glsl_translate_stpq_swizzles(out);
+
 	if (s->type == GL_VERTEX_SHADER) {
 		hasPointSize = strstr(out, "gl_PointSize") ? GL_TRUE : GL_FALSE;
 		hasInstanceID = strstr(out, "gl_InstanceID") ? GL_TRUE : GL_FALSE;
