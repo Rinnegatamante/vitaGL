@@ -344,6 +344,7 @@ inline __attribute__((always_inline)) void glGenBuffers(GLsizei n, GLuint *res) 
 		gpu_buf->ptr = NULL;
 		gpu_buf->size = 0;
 		gpu_buf->last_frame = OBJ_NOT_USED;
+		gpu_buf->mapped = GL_FALSE;
 		res[i] = (GLuint)gpu_buf;
 	}
 }
