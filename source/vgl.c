@@ -544,10 +544,14 @@ GLboolean vglInitWithCustomThreshold(int pool_size, int width, int height, int r
 
 	// Getting max allocatable CDRAM and RAM memory
 	if (system_app_mode) {
+#ifndef HAVE_GAME_OS
 		SceAppMgrBudgetInfo info;
 		info.size = sizeof(SceAppMgrBudgetInfo);
 		sceAppMgrGetBudgetInfo(&info);
 		return vglInitWithCustomSizes(pool_size, width, height, info.free_user_rw > ram_threshold ? info.free_user_rw - ram_threshold : info.free_user_rw, 0, 0, 0, msaa);
+#else
+		return GL_TRUE;
+#endif
 	} else {
 		SceKernelFreeMemorySizeInfo info;
 		info.size = sizeof(SceKernelFreeMemorySizeInfo);

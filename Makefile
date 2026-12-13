@@ -20,6 +20,10 @@ ifeq ($(SOFTFP_ABI),1)
 CFLAGS += -mfloat-abi=softfp -DHAVE_SOFTFP_ABI
 endif
 
+ifeq ($(HAVE_GAME_OS),1)
+CFLAGS += -DHAVE_GAME_OS
+endif
+
 ifeq ($(HAVE_ACCURATE_MSAA),1)
 CFLAGS += -DHAVE_ACCURATE_MSAA
 endif

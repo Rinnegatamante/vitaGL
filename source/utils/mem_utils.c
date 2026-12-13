@@ -25,6 +25,12 @@
 
 GLboolean has_cached_mem = GL_FALSE; // Flag for whether to use cached memory for mempools or not
 
+#ifdef HAVE_GAME_OS
+#define MAX_UNCACHED_USER_RW_SIZE (364 * 1024 * 1024)
+#else
+#define MAX_UNCACHED_USER_RW_SIZE (200 * 1024 * 1024)
+#endif
+
 #ifndef HAVE_CUSTOM_HEAP
 static void *mempool_mspace[VGL_MEM_ALL - 1] = {}; // sceClibMspace heaps
 #endif
@@ -436,10 +442,14 @@ void *vgl_alloc_phycont_block(uint32_t size) {
 #endif
 
 void vgl_mem_init(size_t size_ram, size_t size_cdram, size_t size_phycont, size_t size_cdlg) {
+#ifdef HAVE_GAME_OS
+	size_cdlg = 0;
+	vgl_has_cdlg_support = GL_FALSE;
+#else
 	vgl_has_cdlg_support = GL_TRUE;
-
-	if (!has_cached_mem && size_ram > 0xC800000) { // Vita has a smaller address mapping for uncached mem
-		size_ram = 0xC800000;
+#endif
+	if (!has_cached_mem && size_ram > MAX_UNCACHED_USER_RW_SIZE) { // Vita has a smaller address mapping for uncached mem
+		size_ram = MAX_UNCACHED_USER_RW_SIZE;
 	}
 
 	mempool_size[VGL_MEM_VRAM] = VGL_ALIGN(size_cdram, 256 * 1024);
@@ -526,12 +536,14 @@ void vgl_mem_init(size_t size_ram, size_t size_cdram, size_t size_phycont, size_
 
 #ifdef PHYCONT_ON_DEMAND
 	// Getting total available phycont mem
-	uint32_t phycont_size;
+	uint32_t phycont_size = 0;
 	if (system_app_mode) {
+#ifndef HAVE_GAME_OS
 		SceAppMgrBudgetInfo info;
 		info.size = sizeof(SceAppMgrBudgetInfo);
 		sceAppMgrGetBudgetInfo(&info);
 		phycont_size = info.total_phycont_mem;
+#endif
 	} else {
 		SceKernelFreeMemorySizeInfo info;
 		info.size = sizeof(SceKernelFreeMemorySizeInfo);
@@ -628,10 +640,14 @@ size_t vgl_mem_get_free_space(vglMemType type) {
 #ifdef PHYCONT_ON_DEMAND
 	} else if (type == VGL_MEM_PHYCONT) {
 		if (system_app_mode) {
+#ifndef HAVE_GAME_OS
 			SceAppMgrBudgetInfo info;
 			info.size = sizeof(SceAppMgrBudgetInfo);
 			sceAppMgrGetBudgetInfo(&info);
 			return info.free_phycont_mem;
+#else
+			return 0;
+#endif
 		} else {
 			SceKernelFreeMemorySizeInfo info;
 			info.size = sizeof(SceKernelFreeMemorySizeInfo);

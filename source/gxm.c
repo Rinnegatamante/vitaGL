@@ -401,6 +401,7 @@ void init_gxm(void) {
 #endif
 #endif
 
+#ifndef HAVE_GAME_OS
 	// Checking if the running application is a system one
 	SceAppMgrBudgetInfo info;
 	info.size = sizeof(SceAppMgrBudgetInfo);
@@ -411,6 +412,7 @@ void init_gxm(void) {
 			msaa_mode = SCE_GXM_MULTISAMPLE_2X;
 		}
 	}
+#endif
 
 	// Initializing sceGxm init parameters
 	SceGxmInitializeParams gxm_init_params;
@@ -479,6 +481,7 @@ void create_display_render_target(void) {
 }
 
 void init_display_color_surfaces(GLboolean is_swap) {
+#ifndef HAVE_GAME_OS
 	// Getting access to the shared framebuffer on system app mode
 	while (system_app_mode) {
 		shared_fb = sceSharedFbOpen(1);
@@ -493,6 +496,7 @@ void init_display_color_surfaces(GLboolean is_swap) {
 			break;
 		}
 	}
+#endif
 
 	for (int i = 0; i < gxm_display_buffer_count; i++) {
 		// Allocating color surface memblock
@@ -613,9 +617,11 @@ static inline __attribute__((always_inline)) void scene_end(void) {
 	// Ends current gxm scene
 	query_fence.value++;
 	sceGxmEndScene(gxm_context, NULL, &query_fence);
+#ifndef HAVE_GAME_OS
 	if (system_app_mode && vsync_interval) {
 		sceDisplayWaitVblankStartMulti(vsync_interval);
 	}
+#endif
 }
 
 void scene_reset(void) {
@@ -660,11 +666,13 @@ void scene_reset(void) {
 		// Starting drawing scene
 		is_rendering_display = !active_write_fb;
 		if (is_rendering_display) { // Default framebuffer is used
+#ifndef HAVE_GAME_OS
 			if (system_app_mode) {
 				sceSharedFbBegin(shared_fb, &shared_fb_info);
 				shared_fb_info.vsync = vsync_interval;
 				gxm_back_buffer_index = (shared_fb_info.index + 1) % 2;
 			}
+#endif
 			int r = sceGxmBeginScene(gxm_context, 0, gxm_render_target,
 				NULL, NULL,
 				gxm_sync_objects[gxm_back_buffer_index],
@@ -885,6 +893,7 @@ void vglSwapBuffers(GLboolean has_commondialog) {
 		scene_end();
 	}
 
+#ifndef HAVE_GAME_OS
 	if (vgl_has_cdlg_support && has_commondialog) {
 		// Performing commondialog update
 		SceCommonDialogUpdateParam updateParam;
@@ -899,9 +908,12 @@ void vglSwapBuffers(GLboolean has_commondialog) {
 		updateParam.displaySyncObject = gxm_sync_objects[gxm_back_buffer_index];
 		sceCommonDialogUpdate(&updateParam);
 	}
+#endif
 
 	if (system_app_mode) {
+#ifndef HAVE_GAME_OS
 		sceSharedFbEnd(shared_fb);
+#endif
 	} else {
 #ifdef HAVE_RAZOR
 		sceGxmPadHeartbeat(&gxm_color_surfaces[gxm_back_buffer_index], gxm_sync_objects[gxm_back_buffer_index]);

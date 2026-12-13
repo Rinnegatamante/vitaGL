@@ -6477,6 +6477,7 @@ int splashscreen_thread(unsigned int args, void *arg) {
 		
 		sceGxmEndScene(splash_gxm_context, NULL, NULL);
 		
+#ifndef HAVE_GAME_OS
 		// Performing commondialog update just in case
 		if (vgl_has_cdlg_support) {
 			SceCommonDialogUpdateParam updateParam;
@@ -6491,6 +6492,7 @@ int splashscreen_thread(unsigned int args, void *arg) {
 			updateParam.displaySyncObject = gxm_sync_objects[gxm_back_buffer_index];
 			sceCommonDialogUpdate(&updateParam);
 		}
+#endif
 		
 		// Sending new frame to display queue
 		struct display_queue_callback_data queue_cb_data;

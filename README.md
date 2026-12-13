@@ -29,6 +29,7 @@ In order to build vitaGL use the following command: `make install`.
 ### Compatibility Flags
 | Flag | Description |
 | --- | --- |
+|`HAVE_GAME_OS=1`| Enables support for [GameOS](https://github.com/shoui520/PSP2-GameOS/tree/main).|
 |`HAVE_CUSTOM_HEAP=1`| Replaces sceClibMspace heap implementation with custom one (Safer and with proper diagnostic).|
 |`HAVE_GLSL_TEXTURE_SIZE=1`| Enables experimental automatic handling of textureSize GLSL calls with the GLSL translator.|
 |`HAVE_GLSL_UBOS=1`| Enables experimental support for nominal uniform buffer objects in GLSL shaders with the GLSL translator.|
