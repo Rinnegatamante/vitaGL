@@ -1257,16 +1257,16 @@ static inline __attribute__((always_inline)) void _glTexSubImage2D(texture *tex,
 			fast_store = GL_TRUE;
 			break;
 		}
-		uint32_t mip_w, mip_stride;
+		const uint32_t mip_w = MAX(orig_w >> level, 1);
+		const uint32_t mip_stride = VGL_ALIGN(mip_w, 8) * bpp;
 		if (level > 0) {
 			if (po2_w == 0) { // We didn't calculate already the mip jump chain, so we do it now
 				po2_w = nearest_po2(orig_w);
 				po2_h = nearest_po2(orig_h);
-				mip_stride = po2_w;
 				uint32_t _mip_h = po2_h;
 				for (int j = 0; j < level; j++) {
-					ptr += MAX(mip_stride, 8) * _mip_h * bpp;
-					mip_stride /= 2;
+					ptr += MAX(po2_w, 8) * _mip_h * bpp;
+					po2_w /= 2;
 					_mip_h /= 2;
 				}
 			} else {
@@ -1274,18 +1274,13 @@ static inline __attribute__((always_inline)) void _glTexSubImage2D(texture *tex,
 					ptr += jumps[j];
 				}
 			}
-			mip_w = orig_w / (2 * level);
-			mip_stride = VGL_ALIGN(mip_stride, 8) * bpp;
-		} else {
-			mip_w = orig_w;
-			mip_stride = VGL_ALIGN(orig_w, 8) * bpp;
 		}
 		ptr += xoffset * bpp + yoffset * mip_stride;
 		if (fast_store) { // Internal format and input format are the same, we can take advantage of this
 			uint8_t *data = (uint8_t *)pixels;
 			uint32_t line_size = width * bpp;
 			uint32_t src_stride = (unpack_row_len ? unpack_row_len : width) * bpp;
-			if (xoffset == 0 && src_stride == mip_w * bpp && src_stride == mip_stride) {
+			if (xoffset == 0 && line_size == src_stride && src_stride == mip_stride) {
 				vgl_fast_memcpy(ptr, data, line_size * height);
 			} else {
 				for (int i = 0; i < height; i++) {
